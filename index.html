@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Sequencial</title>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --line: #e5e7eb;
+            --track: #e5e7eb;
+            --track-hover: #d1d5db;
+            --blue: #2563eb;
+            --blue-dark: #1d4ed8;
+            --shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
+            --radius: 22px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 0;
+            background: transparent;
+            font-family: Arial, Helvetica, sans-serif;
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        body {
+            display: block;
+        }
+
+        .resource {
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            background: var(--card);
+            border: 1px solid #eef2f7;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        .header {
+            padding: 10px 16px 8px;
+            text-align: center;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: clamp(1.25rem, 3.5vw, 2.35rem);
+            line-height: 1.08;
+            font-weight: 900;
+            letter-spacing: -0.04em;
+        }
+
+        .header p {
+            margin: 4px 0 0;
+            color: var(--muted);
+            font-size: clamp(0.88rem, 2vw, 1.05rem);
+            line-height: 1.3;
+            font-weight: 600;
+        }
+
+        .stage {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+
+        .stage img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.35s ease-in-out;
+        }
+
+        .stage img.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        #magnifier {
+            position: absolute;
+            width: clamp(150px, 30vw, 340px);
+            height: clamp(150px, 30vw, 340px);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            pointer-events: none;
+            display: none;
+            z-index: 4;
+            background-repeat: no-repeat;
+            box-shadow: 0 0 28px rgba(15, 23, 42, 0.35);
+        }
+
+        .controls {
+            padding: 10px 16px 10mm;
+            background: rgba(248, 250, 252, 0.72);
+        }
+
+        .top-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        #index-bubble {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 999px;
+            padding: 7px 14px;
+            background: var(--blue);
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 800;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.24);
+            white-space: nowrap;
+        }
+
+        .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        button {
+            border: 0;
+            font: inherit;
+        }
+
+        .pill-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 36px;
+            padding: 8px 13px;
+            border-radius: 999px;
+            background: #fff;
+            color: #334155;
+            font-size: 0.88rem;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+            outline: 1px solid #e2e8f0;
+            transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+        }
+
+        .pill-btn:hover {
+            transform: translateY(-1px);
+            background: #f8fafc;
+        }
+
+        .pill-btn.primary {
+            background: var(--blue);
+            color: #fff;
+            outline: 0;
+            box-shadow: 0 10px 20px rgba(37, 99, 235, 0.24);
+        }
+
+        .pill-btn.primary:hover {
+            background: var(--blue-dark);
+        }
+
+        .pill-btn.active {
+            background: var(--blue);
+            color: #fff;
+            outline: 0;
+        }
+
+        .slider-row {
+            display: grid;
+            grid-template-columns: 40px minmax(0, 1fr) 40px;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            width: 40px;
+            height: 40px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 999px;
+            background: transparent;
+            color: var(--blue);
+            cursor: pointer;
+            transition: color 0.15s ease, transform 0.15s ease;
+        }
+
+        .nav-btn:hover {
+            color: var(--blue-dark);
+            transform: scale(1.05);
+        }
+
+        .slider-shell {
+            height: 40px;
+            display: flex;
+            align-items: center;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 40px;
+            background: transparent;
+            cursor: pointer;
+            margin: 0;
+        }
+
+        input[type=range]:focus {
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: var(--track);
+            border-radius: 999px;
+        }
+
+        input[type=range]:hover::-webkit-slider-runnable-track {
+            background: var(--track-hover);
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 30px;
+            height: 30px;
+            margin-top: -11px;
+            border-radius: 50%;
+            background: var(--blue);
+            border: 3px solid #fff;
+            box-shadow: 0 8px 16px rgba(37, 99, 235, 0.32);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 8px;
+            background: var(--track);
+            border-radius: 999px;
+        }
+
+        input[type=range]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--blue);
+            border: 3px solid #fff;
+            box-shadow: 0 8px 16px rgba(37, 99, 235, 0.32);
+        }
+
+        .dots {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 6px;
+        }
+
+        .step-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: #cbd5e1;
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .step-dot.active-dot {
+            background: #475569;
+            transform: scale(1.2);
+        }
+
+        .caption-wrap {
+            margin-top: 6px;
+            text-align: center;
+        }
+
+        #caption {
+            margin: 0 auto;
+            max-width: 720px;
+            color: #334155;
+            font-size: clamp(0.95rem, 2.3vw, 1.25rem);
+            line-height: 1.35;
+            font-weight: 650;
+        }
+
+        .return-area {
+            display: none;
+            padding: 8px 0 10mm;
+            text-align: center;
+            background: transparent;
+        }
+
+        body.expanded .resource {
+            width: 100%;
+            max-width: none;
+            border: 0;
+            box-shadow: none;
+            border-radius: 0;
+            background: transparent;
+            overflow: visible;
+        }
+
+        body.expanded .header,
+        body.expanded .controls {
+            display: none;
+        }
+
+        body.expanded .stage {
+            width: 100%;
+            max-width: none;
+            margin: 0;
+            aspect-ratio: 16 / 9;
+            background: transparent;
+            overflow: hidden;
+        }
+
+        body.expanded .stage img {
+            object-fit: cover;
+        }
+
+        body.expanded .return-area {
+            display: block;
+        }
+
+        body.expanded #magnifier {
+            display: none !important;
+        }
+
+        @media (max-width: 640px) {
+            .resource {
+                border-radius: 14px;
+            }
+
+            .header {
+                padding: 8px 10px 6px;
+            }
+
+            .controls {
+                padding: 9px 10px 10mm;
+            }
+
+            .top-controls {
+                align-items: flex-start;
+                flex-direction: column;
+                margin-bottom: 7px;
+            }
+
+            .button-row {
+                width: 100%;
+                justify-content: flex-start;
+            }
+
+            .pill-btn {
+                min-height: 34px;
+                padding: 7px 10px;
+                font-size: 0.82rem;
+            }
+
+            .slider-row {
+                grid-template-columns: 34px minmax(0, 1fr) 34px;
+                gap: 6px;
+            }
+
+            .nav-btn {
+                width: 34px;
+                height: 34px;
+            }
+
+            .caption-wrap,
+            .dots {
+                margin-top: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="resource" id="resource">
+        <header class="header" id="header">
+            <h1>Exploração Sequencial</h1>
+            <p>Arraste o slider abaixo para navegar pela evolução do projeto</p>
+        </header>
+
+        <section id="main-stage" class="stage" aria-label="Visualizador de imagens">
+            <div id="magnifier"></div>
+            <img id="img-1" src="asset/img/imagem01.jpeg" alt="Imagem 01" class="active">
+            <img id="img-2" src="asset/img/imagem02.jpeg" alt="Imagem 02">
+            <img id="img-3" src="asset/img/imagem03.jpeg" alt="Imagem 03">
+            <img id="img-4" src="asset/img/imagem04.jpeg" alt="Imagem 04">
+            <img id="img-5" src="asset/img/imagem05.jpeg" alt="Imagem 05">
+        </section>
+
+        <div class="return-area" id="return-area">
+            <button id="return-btn" type="button" class="pill-btn primary">Retornar</button>
+        </div>
+
+        <section class="controls" id="controls" aria-label="Controles do visualizador">
+            <div class="top-controls">
+                <span id="index-bubble">PASSO 01</span>
+                <div class="button-row">
+                    <button id="magnifier-toggle" type="button" class="pill-btn" aria-pressed="false" title="Ativar lupa">
+                        <span aria-hidden="true">🔍</span>
+                        <span id="magnifier-toggle-label">Ativar lupa</span>
+                    </button>
+                    <button id="expand-btn" type="button" class="pill-btn primary" title="Ampliar imagem">
+                        <span aria-hidden="true">⛶</span>
+                        Ampliar imagem
+                    </button>
+                </div>
+            </div>
+
+            <div class="slider-row">
+                <button id="prev-arrow" type="button" class="nav-btn" aria-label="Imagem anterior">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+
+                <div class="slider-shell">
+                    <input type="range" id="sequence-slider" min="1" max="5" value="1" step="1" aria-label="Navegação de imagens">
+                </div>
+
+                <button id="next-arrow" type="button" class="nav-btn" aria-label="Próxima imagem">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+            </div>
+
+            <div class="dots" id="dots-container" aria-hidden="true">
+                <span class="step-dot active-dot" data-index="1"></span>
+                <span class="step-dot" data-index="2"></span>
+                <span class="step-dot" data-index="3"></span>
+                <span class="step-dot" data-index="4"></span>
+                <span class="step-dot" data-index="5"></span>
+            </div>
+
+            <div class="caption-wrap">
+                <p id="caption">Iniciando a jornada visual com o conceito base.</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const totalImages = 5;
+        const slider = document.getElementById('sequence-slider');
+        const bubble = document.getElementById('index-bubble');
+        const caption = document.getElementById('caption');
+        const stage = document.getElementById('main-stage');
+        const expandBtn = document.getElementById('expand-btn');
+        const returnBtn = document.getElementById('return-btn');
+        const magnifier = document.getElementById('magnifier');
+        const magnifierToggle = document.getElementById('magnifier-toggle');
+        const magnifierToggleLabel = document.getElementById('magnifier-toggle-label');
+        const dots = document.querySelectorAll('.step-dot');
+        const prevArrow = document.getElementById('prev-arrow');
+        const nextArrow = document.getElementById('next-arrow');
+
+        let magnifierEnabled = false;
+        let lastPointerEvent = null;
+
+        const captions = [
+            'Iniciando a jornada visual com o conceito base.',
+            'Definição de formas e estruturação inicial.',
+            'Aplicação de texturas e cores primárias.',
+            'Refinamento de luz, sombra e profundidade.',
+            'Obra finalizada com todos os detalhes e pós-produção.'
+        ];
+
+        function getActiveImage() {
+            return document.querySelector('.stage img.active');
+        }
+
+        function notifyHeight() {
+            const height = Math.ceil(document.body.getBoundingClientRect().height);
+            window.parent?.postMessage({ type: 'visualizadorSequencialHeight', height }, '*');
+            window.parent?.postMessage({ type: 'resize-iframe', height }, '*');
+        }
+
+        function updateView(value) {
+            const index = Math.max(1, Math.min(totalImages, parseInt(value, 10) || 1));
+
+            for (let i = 1; i <= totalImages; i++) {
+                document.getElementById(`img-${i}`).classList.toggle('active', i === index);
+            }
+
+            dots.forEach((dot, i) => dot.classList.toggle('active-dot', i + 1 === index));
+            bubble.textContent = `PASSO ${String(index).padStart(2, '0')}`;
+            caption.textContent = captions[index - 1];
+            slider.value = index;
+
+            if (magnifierEnabled && lastPointerEvent && !document.body.classList.contains('expanded')) {
+                updateMagnifier(lastPointerEvent);
+            }
+        }
+
+        function setMagnifierState(enabled) {
+            magnifierEnabled = enabled && !document.body.classList.contains('expanded');
+            magnifierToggle.setAttribute('aria-pressed', String(magnifierEnabled));
+            magnifierToggle.classList.toggle('active', magnifierEnabled);
+            magnifierToggleLabel.textContent = magnifierEnabled ? 'Desativar lupa' : 'Ativar lupa';
+            magnifierToggle.title = magnifierEnabled ? 'Desativar lupa' : 'Ativar lupa';
+
+            if (!magnifierEnabled) {
+                magnifier.style.display = 'none';
+            } else if (lastPointerEvent) {
+                updateMagnifier(lastPointerEvent);
+            }
+        }
+
+        function clamp(value, min, max) {
+            return Math.min(Math.max(value, min), max);
+        }
+
+        function updateMagnifier(event) {
+            if (!magnifierEnabled || document.body.classList.contains('expanded')) return;
+
+            const rect = stage.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            if (x < 0 || y < 0 || x > rect.width || y > rect.height) {
+                magnifier.style.display = 'none';
+                return;
+            }
+
+            const activeImg = getActiveImage();
+            const zoomLevel = 2.4;
+            const size = magnifier.offsetWidth || 240;
+            const half = size / 2;
+            const left = clamp(x - half, 0, rect.width - size);
+            const top = clamp(y - half, 0, rect.height - size);
+            const bgX = clamp((x * zoomLevel) - half, 0, Math.max(0, rect.width * zoomLevel - size));
+            const bgY = clamp((y * zoomLevel) - half, 0, Math.max(0, rect.height * zoomLevel - size));
+
+            magnifier.style.display = 'block';
+            magnifier.style.left = `${left}px`;
+            magnifier.style.top = `${top}px`;
+            magnifier.style.backgroundImage = `url('${activeImg.currentSrc || activeImg.src}')`;
+            magnifier.style.backgroundSize = `${rect.width * zoomLevel}px ${rect.height * zoomLevel}px`;
+            magnifier.style.backgroundPosition = `-${bgX}px -${bgY}px`;
+        }
+
+        function setExpandedMode(enabled) {
+            document.body.classList.toggle('expanded', enabled);
+            setMagnifierState(false);
+            notifyHeight();
+            if (enabled) {
+                stage.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                returnBtn.focus({ preventScroll: true });
+            } else {
+                stage.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }
+
+        magnifierToggle.addEventListener('click', () => setMagnifierState(!magnifierEnabled));
+        expandBtn.addEventListener('click', () => setExpandedMode(true));
+        returnBtn.addEventListener('click', () => setExpandedMode(false));
+
+        stage.addEventListener('mousemove', (event) => {
+            lastPointerEvent = event;
+            updateMagnifier(event);
+        });
+
+        stage.addEventListener('mouseleave', () => {
+            magnifier.style.display = 'none';
+        });
+
+        prevArrow.addEventListener('click', () => updateView(parseInt(slider.value, 10) - 1));
+        nextArrow.addEventListener('click', () => updateView(parseInt(slider.value, 10) + 1));
+        slider.addEventListener('input', (event) => updateView(event.target.value));
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && document.body.classList.contains('expanded')) {
+                setExpandedMode(false);
+            } else if (event.key === 'ArrowLeft') {
+                updateView(parseInt(slider.value, 10) - 1);
+            } else if (event.key === 'ArrowRight') {
+                updateView(parseInt(slider.value, 10) + 1);
+            }
+        });
+
+        let touchStartX = 0;
+        stage.addEventListener('touchstart', event => {
+            touchStartX = event.changedTouches[0].screenX;
+        }, { passive: true });
+
+        stage.addEventListener('touchend', event => {
+            const touchEndX = event.changedTouches[0].screenX;
+            if (touchStartX - touchEndX > 50) {
+                updateView(parseInt(slider.value, 10) + 1);
+            } else if (touchEndX - touchStartX > 50) {
+                updateView(parseInt(slider.value, 10) - 1);
+            }
+        }, { passive: true });
+
+        const resizeObserver = new ResizeObserver(notifyHeight);
+        resizeObserver.observe(document.body);
+        window.addEventListener('load', notifyHeight);
+        window.addEventListener('resize', notifyHeight);
+        updateView(1);
+        notifyHeight();
+    </script>
+</body>
+</html>
